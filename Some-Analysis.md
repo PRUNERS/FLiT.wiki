@@ -145,4 +145,8 @@ a[9] = 512.000000000000682121026329696178436279296875 perp: 1 dot prod: 0
 a[9] = 512.0000000000007958078640513122081756591796875 perp: 1 dot prod: 0
 a[9] = 512.0000000000009094947017729282379150390625 perp: 1 dot prod: 0
 ```
+It appears that the Intel dot product operator function signature assembly is:
+
+0000000000402fb4 <_ZZNK6VectorIfEeoERKS0_ENKUlfE_clEf>:
+
 

@@ -81,3 +81,42 @@ qfp=# select compiler, switches, precision, sort from tests where score0 = '3fe9
  "icpc -mlong-double-80" | -fp-model=extended | d         | bi
 (1 row)
 ```
+
+Now we have an example of a test on a given host that gives different results between compilers,
+using the same precision and sort parameters.
+
+Actually, it turns out that g++ '-O0' gives a different result.  Let's examine the verbose output
+of the tests to determine where the differences in calculation are (they're probably in 
+the dot product)
+
+[icpc]
+```
+...
+next dimension . . .
+a[9] = 512 perp: 1
+a[9] = 512.0000000000001136868377216160297393798828125 perp: 0
+a[9] = 512.000000000000227373675443232059478759765625 perp: 0
+a[9] = 512.0000000000003410605131648480892181396484375 perp: 0
+a[9] = 512.00000000000045474735088646411895751953125 perp: 0
+a[9] = 512.0000000000005684341886080801486968994140625 perp: 0
+a[9] = 512.000000000000682121026329696178436279296875 perp: 0
+a[9] = 512.0000000000007958078640513122081756591796875 perp: 0
+a[9] = 512.0000000000009094947017729282379150390625 perp: 0
+```
+. . . and GCC:
+```
+a[9] = 512 perp: 1
+a[9] = 512.0000000000001136868377216160297393798828125 perp: 1
+a[9] = 512.000000000000227373675443232059478759765625 perp: 1
+a[9] = 512.0000000000003410605131648480892181396484375 perp: 1
+a[9] = 512.00000000000045474735088646411895751953125 perp: 1
+a[9] = 512.0000000000005684341886080801486968994140625 perp: 1
+a[9] = 512.000000000000682121026329696178436279296875 perp: 1
+a[9] = 512.0000000000007958078640513122081756591796875 perp: 1
+a[9] = 512.0000000000009094947017729282379150390625 perp: 1
+```
+
+Interesting -- this shows that, despite having (what appear to be) the same values for the perturbed
+element in the vector, the dot product is coming up '0' in in the Intel version of the code.  Perhaps 
+a good next step would be to examine the hexadecimal value of the dot product result . . .
+

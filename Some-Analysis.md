@@ -59,7 +59,11 @@ So one approach to find differences is to search for tests having the same score
 each different compiler):
 
 ```
-qfp=# select DISTINCT ON(t0.compiler) t0.compiler, t0.switches, t0.sort, t0.precision from tests t0, tests t1 where t1.score0 = '3fe999e9010800000000' and t0.name = 'DoOrthoPerturbTest' and t1.name = 'DoOrthoPerturbTest' and t0.compiler != t1.compiler and t0.sort = t1.sort and t0.precision = t1.precision;
+qfp=# select DISTINCT ON(t0.compiler) t0.compiler, t0.switches, t0.sort, t0.precision 
+      from tests t0, tests t1 where t1.score0 = '3fe999e9010800000000' and t0.name = 
+      'DoOrthoPerturbTest' and t1.name = 'DoOrthoPerturbTest' and t0.compiler != 
+      t1.compiler and t0.sort = t1.sort and t0.precision = t1.precision;
+
  compiler  |     switches      | sort | precision
 -----------+-------------------+------+-----------
  "clang++" | -mavx             | bi   | d
@@ -68,7 +72,10 @@ qfp=# select DISTINCT ON(t0.compiler) t0.compiler, t0.switches, t0.sort, t0.prec
 ```
 . . . and the details of the top we chose to compare to:
 ```
-qfp=# select compiler, switches, precision, sort from tests where score0 = '3fe999e9010800000000' and name = 'DoOrthoPerturbTest' and host = 'kingspeak1' and run = (select max(index) from runs);
+qfp=# select compiler, switches, precision, sort from tests where score0 = '3fe999e9010800000000' 
+      and name = 'DoOrthoPerturbTest' and host = 'kingspeak1' and run = 
+      (select max(index) from runs);
+
         compiler         |      switches      | precision | sort
 -------------------------+--------------------+-----------+------
  "icpc -mlong-double-80" | -fp-model=extended | d         | bi

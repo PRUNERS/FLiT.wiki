@@ -145,8 +145,27 @@ a[9] = 512.000000000000682121026329696178436279296875 perp: 1 dot prod: 0
 a[9] = 512.0000000000007958078640513122081756591796875 perp: 1 dot prod: 0
 a[9] = 512.0000000000009094947017729282379150390625 perp: 1 dot prod: 0
 ```
-It appears that the Intel dot product operator function signature assembly is:
 
-0000000000402fb4 <_ZZNK6VectorIfEeoERKS0_ENKUlfE_clEf>:
+Borrowing into the assembly, let's look at std::inner_product for each:
 
+[icpc]
+```
+ <int std::inner_product<__gnu_cxx::__normal_iterator<double const*, 
+ std::vector<double, std::allocator<double> > >, __gnu_cxx::__normal_iterator
+ <double const*, std::vector<double, std::allocator<double> > >, int>
+ (__gnu_cxx::__normal_iterator<double const*, std::vector<double, 
+ std::allocator<double> > >, __gnu_cxx::__normal_iterator<double const*, 
+ std::vector<double, std::allocator<double> > >, __gnu_cxx::__normal_iterator
+ <double const*, std::vector<double, std::allocator<double> > >, int)>:
+```
 
+[g++]
+```
+ <int std::inner_product<__gnu_cxx::__normal_iterator<float const*, std::vector
+ <float, std::allocator<float> > >, __gnu_cxx::__normal_iterator
+ <float const*, std::vector<float, std::allocator<float> > >, int>
+ (__gnu_cxx::__normal_iterator<float const*, std::vector<float, 
+ std::allocator<float> >>,__gnu_cxx::__normal_iterator<float const*, 
+ std::vector<float, std::allocator<float> > >, __gnu_cxx::__normal_iterator
+ <float const*, std::vector<float, std::allocator<float> > >, int)>:
+```

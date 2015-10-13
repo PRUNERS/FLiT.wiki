@@ -55,3 +55,22 @@ qfp=# select count(score0) as c, score0 from tests where name = 'DoOrthoPerturbT
  57 | 3fde99e9d30800000000
 (20 rows)
 ```
+So one approach to find differences is to search for tests having the same score0 as the first one (one of the outliers), along with precision and sort, but with a different compiler (we're just grabbing the first of
+each different compiler):
+
+```
+qfp=# select DISTINCT ON(t0.compiler) t0.compiler, t0.switches, t0.sort, t0.precision from tests t0, tests t1 where t1.score0 = '3fe999e9010800000000' and t0.name = 'DoOrthoPerturbTest' and t1.name = 'DoOrthoPerturbTest' and t0.compiler != t1.compiler and t0.sort = t1.sort and t0.precision = t1.precision;
+ compiler  |     switches      | sort | precision
+-----------+-------------------+------+-----------
+ "clang++" | -mavx             | bi   | d
+ "g++"     | -fsignaling-nans  | bi   | d
+(2 rows)
+```
+. . . and the details of the top we chose to compare to:
+```
+qfp=# select compiler, switches, precision, sort from tests where score0 = '3fe999e9010800000000' and name = 'DoOrthoPerturbTest' and host = 'kingspeak1' and run = (select max(index) from runs);
+        compiler         |      switches      | precision | sort
+-------------------------+--------------------+-----------+------
+ "icpc -mlong-double-80" | -fp-model=extended | d         | bi
+(1 row)
+```

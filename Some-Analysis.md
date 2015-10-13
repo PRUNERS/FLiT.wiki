@@ -161,11 +161,11 @@ Borrowing into the assembly, let's look at std::inner_product for each:
 
 [g++]
 ```
- <int std::inner_product<__gnu_cxx::__normal_iterator<float const*, std::vector
- <float, std::allocator<float> > >, __gnu_cxx::__normal_iterator
- <float const*, std::vector<float, std::allocator<float> > >, int>
- (__gnu_cxx::__normal_iterator<float const*, std::vector<float, 
- std::allocator<float> >>,__gnu_cxx::__normal_iterator<float const*, 
- std::vector<float, std::allocator<float> > >, __gnu_cxx::__normal_iterator
- <float const*, std::vector<float, std::allocator<float> > >, int)>:
+ <int std::inner_product<__gnu_cxx::__normal_iterator<double const*, std::vector
+ <double, std::allocator<double> > >, __gnu_cxx::__normal_iterator
+ <double const*, std::vector<double, std::allocator<double> > >, int>
+ (__gnu_cxx::__normal_iterator<double const*, std::vector<double, 
+ std::allocator<double> >>,__gnu_cxx::__normal_iterator<double const*, 
+ std::vector<double, std::allocator<double> > >, __gnu_cxx::__normal_iterator
+ <double const*, std::vector<double, std::allocator<double> > >, int)>:
 ```

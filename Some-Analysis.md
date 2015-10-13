@@ -9,7 +9,7 @@ We made the decision that the first thing we'd explore would be the differences 
 so we'll begin by looking at the variability on a single host.  For this, we'll choose the host 
 'kingspeak1':
 
-`
+```
 qfp=# select count(distinct score0), name from tests where host = 'kingspeak1' and run = (select max(index) from runs) group by name order by name;
 
  count |          name
@@ -23,4 +23,4 @@ qfp=# select count(distinct score0), name from tests where host = 'kingspeak1' a
      8 | RotateAndUnrotate
     23 | RotateFullCircle
 (8 rows)
-`
+```

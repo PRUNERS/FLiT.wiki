@@ -168,4 +168,60 @@ Borrowing into the assembly, let's look at std::inner_product for each:
  std::allocator<double> >>,__gnu_cxx::__normal_iterator<double const*, 
  std::vector<double, std::allocator<double> > >, __gnu_cxx::__normal_iterator
  <double const*, std::vector<double, std::allocator<double> > >, int)>:
+
+Current state of analysis:  I found a mistake in my test code!  It turns out that, in this case, using the 'bi' sort (which really means that it's using std::inner_product for the dot product, with the default comparisons and summation function), the type is deduced (for std::inner_product) by one parameter (where I didn't supply explicit template parameters):  
+```
+template <class InputIterator1, class InputIterator2, class T>
+   T inner_product (InputIterator1 first1, InputIterator1 last1,
+                    InputIterator2 first2, T init);
+```
+Which is 'init'.  I am calling it like so:
+```
+ sum = std::inner_product(data.begin(), data.end(), rhs.data.begin(), 0);
+```
+So it is performing an inner product, casting to int (32 bit)!  I should know that the return type has nothing to do with template type inference, and apparently there is no checking of type of the iterators.  The score we're accumulating is the result of truncation (well, rounding, according to Intel 64-ia-32-architectures-software-developer-manual-325462.pdf)
+
+Now I'll rerun with the correct cast: ...data.begin(), (T)0.0);  ['T' is my template variable]
+
+We'll see what difference this makes . . .
+
+Redoing the first query, how do they compare?
+
+```
+qfp=# select count(distinct score0), name from tests where host = 'kingspeak2'                                                                                           and run = (select max(index) from runs) group by name order by name;
+ count |          name           
+-------+-------------------------
+     5 | DoHariGSBasic
+     3 | DoHariGSImproved
+     1 | DoMatrixMultSanity
+    16 | DoOrthoPerturbTest
+     3 | DoSimpleRotate90
+    18 | DoSkewSymCPRotationTest
+     8 | RotateAndUnrotate
+    23 | RotateFullCircle
+(8 rows)
+```
+This brought the number of equivalence classes in 'DoOrthoPerturbTest' down to 16 from 20.
+
+```
+qfp=# select count(score0) as c, score0 from tests where name = 'DoOrthoPerturbTest' and host = 'kingspeak2' and run = (select max(index) from runs) group by score0 order by c;
+ c  |        score0        
+----+----------------------
+  1 | 4001a9949d0000000000
+ 28 | 3fe3dfa6ba0000000000
+ 28 | 3fe5cede868000000000
+ 28 | 3fe5a464468000000000
+ 28 | 3fe5b64a768000000000
+ 29 | 3fd98018000000000000
+ 29 | 3fdb846b604000000000
+ 29 | 40028045e68000000000
+ 29 | 3fe68476db4000000000
+ 56 | 3ff68018000000000000
+ 57 | 3fce8018000000000000
+ 57 | 40038476db4000000000
+ 57 | 3fdb8476db4000000000
+ 58 | 3fe6845a4c0000000000
+ 85 | 4003845a4c0000000000
+ 85 | 3fdb845a4c0000000000
+(16 rows)
 ```

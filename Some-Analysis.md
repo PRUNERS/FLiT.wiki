@@ -10,15 +10,13 @@ so we'll begin by looking at the variability on a single host.  For this, we'll 
 'kingspeak1':
 
 ```
-qfp=# select count(distinct score0), name from tests where host = 'kingspeak1' 
-      and run = (select max(index) from runs) group by name order by name;
-
- count |          name
+qfp=# select count(distinct score0), name from tests where host = 'kingspeak1' and run = (select max(index) from runs) group by name order by name;
+ count |          name           
 -------+-------------------------
      5 | DoHariGSBasic
      3 | DoHariGSImproved
      1 | DoMatrixMultSanity
-    20 | DoOrthoPerturbTest
+    16 | DoOrthoPerturbTest
      3 | DoSimpleRotate90
     18 | DoSkewSymCPRotationTest
      8 | RotateAndUnrotate

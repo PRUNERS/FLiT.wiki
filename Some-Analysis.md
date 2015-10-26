@@ -10,7 +10,8 @@ so we'll begin by looking at the variability on a single host.  For this, we'll 
 'kingspeak1':
 
 ```
-qfp=# select count(distinct score0), name from tests where host = 'kingspeak1' and run = (select max(index) from runs) group by name order by name;
+qfp=# select count(distinct score0), name from tests where host = 'kingspeak1' 
+      and run = (select max(index) from runs) group by name order by name;
  count |          name           
 -------+-------------------------
      5 | DoHariGSBasic
@@ -27,7 +28,10 @@ qfp=# select count(distinct score0), name from tests where host = 'kingspeak1' a
 Obviously, we're seeing the most variability in 'DoSkewSymCPRotationTest' (before I corrected an error in my reduction routine, which was truncating floating point vectors to integers! -- this is a long story, but it comes down to that ''std::inner_product'' was inferring the type from the second parameter, which is the initial value -- anyway, was 'DoOrthoPerturbTest').  However, we're going to stick with 'DoOrthoPerturbTest' because it doesn't have the complication of relying on transcendental functions, so it should be fairly simple to see where the difference is occuring in the compiler generated code.
 
 ```
-qfp=# select count(score0) as c, score0 from tests where name = 'DoOrthoPerturbTest' and host = 'kingspeak1' and run = (select max(index) from runs) group by score0 order by c;
+qfp=# select count(score0) as c, score0 from tests where name = 'DoOrthoPerturbTest' 
+      and host = 'kingspeak1' and run = (select max(index) from runs) group by 
+      score0 order by c;
+
  c  |        score0        
 ----+----------------------
   1 | 4001a9949d0000000000

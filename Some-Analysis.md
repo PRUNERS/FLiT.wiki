@@ -24,34 +24,30 @@ qfp=# select count(distinct score0), name from tests where host = 'kingspeak1' a
 (8 rows)
 ```
 
-Obviously, we're seeing the most variability in 'DoOrthoPerturbTest'.  So let's dig into this
-further and see the number of tests under each equivalence class for this test (and same host):
+Obviously, we're seeing the most variability in 'DoSkewSymCPRotationTest' (before I corrected an error in my reduction routine, which was truncating floating point vectors to integers! -- this is a long story, but it comes down to that ''std::inner_product'' was inferring the type from the second parameter, which is the initial value -- anyway, was 'DoOrthoPerturbTest').  However, we're going to stick with 'DoOrthoPerturbTest' because it doesn't have the complication of relying on transcendental functions, so it should be fairly simple to see where the difference is occuring in the compiler generated code.
 
 ```
-qfp=# select count(score0) as c, score0 from tests where name = 'DoOrthoPerturbTest' and host = 'kingspeak1' and run = (select max(index) from runs) group by score0 order by c;                                                                ;
- c  |        score0
+qfp=# select count(score0) as c, score0 from tests where name = 'DoOrthoPerturbTest' and host = 'kingspeak1' and run = (select max(index) from runs) group by score0 order by c;
+ c  |        score0        
 ----+----------------------
-  1 | 3fe999e9010800000000
   1 | 4001a9949d0000000000
-  1 | 4002f544608000000000
-  1 | 40028045e68000000000
- 24 | 4002f551808000000000
- 28 | 3fe5b64a768000000000
  28 | 3fe3dfa6ba0000000000
+ 28 | 3fe5cede868000000000
  28 | 3fe5a464468000000000
+ 28 | 3fe5b64a768000000000
  29 | 3fd98018000000000000
+ 29 | 3fdb846b604000000000
+ 29 | 40028045e68000000000
  29 | 3fe68476db4000000000
- 29 | 3fe6845a4c0000000000
- 32 | 4002ebc8b88000000000
  56 | 3ff68018000000000000
- 56 | 4003845a4c0000000000
- 56 | 3fe999e9d30800000000
  57 | 3fce8018000000000000
- 57 | 3fdb845a4c0000000000
- 57 | 3fdb8476db4000000000
  57 | 40038476db4000000000
- 57 | 3fde99e9d30800000000
-(20 rows)
+ 57 | 3fdb8476db4000000000
+ 58 | 3fe6845a4c0000000000
+ 85 | 4003845a4c0000000000
+ 85 | 3fdb845a4c0000000000
+(16 rows)
+
 ```
 So one approach to find differences is to search for tests having the same score0 as the first one (one of the outliers), along with precision and sort, but with a different compiler (we're just grabbing the first of
 each different compiler):

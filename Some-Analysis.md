@@ -1,4 +1,9 @@
 ## Digging into the results
+
+In order to make any sense out of this data and put it to use for us, we need to be able
+to classify the behavior of the compilers and hardware the tests are running on.  To do this,
+we can group test results into equivalence classes.
+
 ### Identifying equivalence classes
 
 An obvious starting point for identifying discrepancies in floating point results in the test set is to
@@ -30,9 +35,9 @@ qfp=# select count(distinct score0), name from tests where host =
 Obviously, we're seeing the most variability in 'DoSkewSymCPRotationTest' (before I corrected an error in my reduction routine, which was truncating floating point vectors to integers! -- this is a long story, but it comes down to that ''std::inner_product'' was inferring the type from the second parameter, which is the initial value -- anyway, was 'DoOrthoPerturbTest').  However, we're going to stick with 'DoOrthoPerturbTest' because it doesn't have the complication of relying on transcendental functions, so it should be fairly simple to see where the difference is occuring in the compiler generated code.
 
 ```
-qfp=# select count(score0) as c, score0 from tests where name = 'DoOrthoPerturbTest' 
-      and host = 'kingspeak1' and run = (select max(index) from runs) group by 
-      score0 order by c;
+qfp=# select count(score0) as c, score0 from tests where name = 
+      'DoOrthoPerturbTest' and host = 'kingspeak1' and run = 
+       (select max(index) from runs) group by score0 order by c;
 
  c  |        score0        
 ----+----------------------

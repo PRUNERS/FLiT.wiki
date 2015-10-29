@@ -47,17 +47,18 @@ qfp=# select count(distinct score0), name from tests where host =
       'kingspeak1' and run = (select max(index) from runs) group by 
        name order by name;
 
- count |          name           
+count |          name
 -------+-------------------------
-     5 | DoHariGSBasic
-     3 | DoHariGSImproved
-     1 | DoMatrixMultSanity
-    16 | DoOrthoPerturbTest
-     3 | DoSimpleRotate90
-    18 | DoSkewSymCPRotationTest
-     8 | RotateAndUnrotate
-    23 | RotateFullCircle
-(8 rows)
+    5 | DoHariGSBasic
+    3 | DoHariGSImproved
+    1 | DoMatrixMultSanity
+   16 | DoOrthoPerturbTest
+    3 | DoSimpleRotate90
+   21 | DoSkewSymCPRotationTest
+    8 | RotateAndUnrotate
+   20 | RotateFullCircle
+ (8 rows)
+
 ```
 
 We're seeing the most variability in 'RotateFullCircle' (before I corrected an error in my reduction routine, which was truncating floating point vectors to integers! -- this is a long story, but it comes down to that ''std::inner_product'' was inferring the type from the second parameter, which is the initial value -- anyway, was 'DoOrthoPerturbTest').  However, we're going to stick with 'DoOrthoPerturbTest' because it doesn't have the complication of relying on transcendental functions, so it should be fairly simple to see where the difference is occuring in the compiler generated code.
@@ -160,27 +161,27 @@ We'll focus on that when analyzing the disassembly of this test.
 ```
 qfp=#  select count(score0) as c, score0, trunc(score0d, 25) as d
        from tests where name = 'DoOrthoPerturbTest' and host =
-       'kingspeak1' and run = (select max(index) from runs) group
+       'kingspeak1' and run = 25 group
        by score0, d order by d;
        
- c  |        score0        |              d               
+c  |        score0        |              d
 ----+----------------------+------------------------------
- 57 | 3fce8018000000000000 |  0.0000000000000017776578820
- 29 | 3fd98018000000000000 |  0.0000000000036406433423508
- 85 | 3fdb845a4c0000000000 |  0.0000000000150467624471239
- 29 | 3fdb846b604000000000 |  0.0000000000150543470918418
- 57 | 3fdb8476db4000000000 |  0.0000000000150594454441377
- 28 | 3fe3dfa6ba0000000000 |  0.0000000065091088075064362
- 28 | 3fe5a464468000000000 |  0.0000000191377127478631336
- 28 | 3fe5b64a768000000000 |  0.0000000212214503747532035
- 28 | 3fe5cede868000000000 |  0.0000000240827491282402661
- 58 | 3fe6845a4c0000000000 |  0.0000000308157694917099433
- 29 | 3fe68476db4000000000 |  0.0000000308417442695940735
- 56 | 3ff68018000000000000 |  0.0019545555114746093750000
-  1 | 4001a9949d0000000000 |  5.2993912696838378906250000
- 29 | 40028045e68000000000 |  8.0170655250549316406250000
- 85 | 4003845a4c0000000000 | 16.5440902709960937500000000
- 57 | 40038476db4000000000 | 16.5580353736877441406250000
+60 | 3fce8018000000000000 |  0.0000000000000017776578820
+30 | 3fd98018000000000000 |  0.0000000000036406433423508
+89 | 3fdb845a4c0000000000 |  0.0000000000150467624471239
+31 | 3fdb846b604000000000 |  0.0000000000150543470918418
+60 | 3fdb8476db4000000000 |  0.0000000000150594454441377
+30 | 3fe3dfa6ba0000000000 |  0.0000000065091088075064362
+30 | 3fe5a464468000000000 |  0.0000000191377127478631336
+30 | 3fe5b64a768000000000 |  0.0000000212214503747532035
+30 | 3fe5cede868000000000 |  0.0000000240827491282402661
+60 | 3fe6845a4c0000000000 |  0.0000000308157694917099433
+30 | 3fe68476db4000000000 |  0.0000000308417442695940735
+59 | 3ff68018000000000000 |  0.0019545555114746093750000
+ 1 | 4001a9949d0000000000 |  5.2993912696838378906250000
+31 | 40028045e68000000000 |  8.0170655250549316406250000
+89 | 4003845a4c0000000000 | 16.5440902709960937500000000
+60 | 40038476db4000000000 | 16.5580353736877441406250000
 (16 rows)
 ```
 So we have 16 different scores.  The goal is to characterize the different results
@@ -490,546 +491,85 @@ qfp=# select compiler, switches, sort, precision from tests where score0='3fdb84
 ```
 qfp=# select trunc(score0d, 25) as s, score0, compiler, switches, sort, precision
       from tests where sort='gt' and precision='d' and host = 'kingspeak1' and name
-      = 'DoOrthoPerturbTest' and run = 19 order by s, compiler, switches;
+      = 'DoOrthoPerturbTest' and run = 25 order by s, compiler, switches;
 
-              s              |        score0        |        compiler         |          switches           | sort | precision 
------------------------------+----------------------+-------------------------+-----------------------------+------+-----------
- 0.0000000000036406433423508 | 3fd98018000000000000 | "g++"                   |                             | gt   | d
- 0.0000000000036406433423508 | 3fd98018000000000000 | "g++"                   |                             | gt   | d
- 0.0000000000036406433423508 | 3fd98018000000000000 | "g++"                   | -fassociative-math          | gt   | d
- 0.0000000000036406433423508 | 3fd98018000000000000 | "g++"                   | -fcx-fortran-rules          | gt   | d
- 0.0000000000036406433423508 | 3fd98018000000000000 | "g++"                   | -fcx-limited-range          | gt   | d
- 0.0000000000036406433423508 | 3fd98018000000000000 | "g++"                   | -fexcess-precision=fast     | gt   | d
- 0.0000000000036406433423508 | 3fd98018000000000000 | "g++"                   | -ffast-math                 | gt   | d
- 0.0000000000036406433423508 | 3fd98018000000000000 | "g++"                   | -ffinite-math-only          | gt   | d
- 0.0000000000036406433423508 | 3fd98018000000000000 | "g++"                   | -ffloat-store               | gt   | d
- 0.0000000000036406433423508 | 3fd98018000000000000 | "g++"                   | -ffp-contract=on            | gt   | d
- 0.0000000000036406433423508 | 3fd98018000000000000 | "g++"                   | -fmerge-all-constants       | gt   | d
- 0.0000000000036406433423508 | 3fd98018000000000000 | "g++"                   | -fno-trapping-math          | gt   | d
- 0.0000000000036406433423508 | 3fd98018000000000000 | "g++"                   | -freciprocal-math           | gt   | d
- 0.0000000000036406433423508 | 3fd98018000000000000 | "g++"                   | -frounding-math             | gt   | d
- 0.0000000000036406433423508 | 3fd98018000000000000 | "g++"                   | -fsignaling-nans            | gt   | d
- 0.0000000000036406433423508 | 3fd98018000000000000 | "g++"                   | -funsafe-math-optimizations | gt   | d
- 0.0000000000036406433423508 | 3fd98018000000000000 | "g++"                   | -mavx                       | gt   | d
- 0.0000000000036406433423508 | 3fd98018000000000000 | "g++"                   | -mfpmath=sse -mtune=native  | gt   | d
- 0.0000000000036406433423508 | 3fd98018000000000000 | "g++"                   | -O0                         | gt   | d
- 0.0000000000036406433423508 | 3fd98018000000000000 | "g++"                   | -O1                         | gt   | d
- 0.0000000000036406433423508 | 3fd98018000000000000 | "g++"                   | -O2                         | gt   | d
- 0.0000000000036406433423508 | 3fd98018000000000000 | "g++"                   | -O3                         | gt   | d
- 0.0000000000036406433423508 | 3fd98018000000000000 | "icpc -mlong-double-80" | -fp-model=extended          | gt   | d
- 0.0000000000036406433423508 | 3fd98018000000000000 | "icpc -mlong-double-80" | -fp-model=precise           | gt   | d
- 0.0000000000036406433423508 | 3fd98018000000000000 | "icpc -mlong-double-80" | -fp-model=strict            | gt   | d
- 0.0000000000036406433423508 | 3fd98018000000000000 | "icpc -mlong-double-80" | -frounding-math             | gt   | d
- 0.0000000000036406433423508 | 3fd98018000000000000 | "icpc -mlong-double-80" | -mavx                       | gt   | d
- 0.0000000000036406433423508 | 3fd98018000000000000 | "icpc -mlong-double-80" | -O0                         | gt   | d
- 0.0000000000036406433423508 | 3fd98018000000000000 | "icpc -mlong-double-80" | -O1                         | gt   | d
- 0.0000000212214503747532035 | 3fe5b64a768000000000 | "icpc -mlong-double-80" |                             | gt   | d
- 0.0000000212214503747532035 | 3fe5b64a768000000000 | "icpc -mlong-double-80" |                             | gt   | d
- 0.0000000212214503747532035 | 3fe5b64a768000000000 | "icpc -mlong-double-80" | -fassociative-math          | gt   | d
- 0.0000000212214503747532035 | 3fe5b64a768000000000 | "icpc -mlong-double-80" | -fcx-fortran-rules          | gt   | d
- 0.0000000212214503747532035 | 3fe5b64a768000000000 | "icpc -mlong-double-80" | -fcx-limited-range          | gt   | d
- 0.0000000212214503747532035 | 3fe5b64a768000000000 | "icpc -mlong-double-80" | -fexcess-precision=fast     | gt   | d
- 0.0000000212214503747532035 | 3fe5b64a768000000000 | "icpc -mlong-double-80" | -fexcess-precision=standard | gt   | d
- 0.0000000212214503747532035 | 3fe5b64a768000000000 | "icpc -mlong-double-80" | -ffast-math                 | gt   | d
- 0.0000000212214503747532035 | 3fe5b64a768000000000 | "icpc -mlong-double-80" | -ffinite-math-only          | gt   | d
- 0.0000000212214503747532035 | 3fe5b64a768000000000 | "icpc -mlong-double-80" | -ffloat-store               | gt   | d
- 0.0000000212214503747532035 | 3fe5b64a768000000000 | "icpc -mlong-double-80" | -ffp-contract=on            | gt   | d
- 0.0000000212214503747532035 | 3fe5b64a768000000000 | "icpc -mlong-double-80" | -fma                        | gt   | d
- 0.0000000212214503747532035 | 3fe5b64a768000000000 | "icpc -mlong-double-80" | -fmerge-all-constants       | gt   | d
- 0.0000000212214503747532035 | 3fe5b64a768000000000 | "icpc -mlong-double-80" | -fno-trapping-math          | gt   | d
- 0.0000000212214503747532035 | 3fe5b64a768000000000 | "icpc -mlong-double-80" | -fp-port                    | gt   | d
- 0.0000000212214503747532035 | 3fe5b64a768000000000 | "icpc -mlong-double-80" | -fp-trap=common             | gt   | d
- 0.0000000212214503747532035 | 3fe5b64a768000000000 | "icpc -mlong-double-80" | -freciprocal-math           | gt   | d
- 0.0000000212214503747532035 | 3fe5b64a768000000000 | "icpc -mlong-double-80" | -fsignaling-nans            | gt   | d
- 0.0000000212214503747532035 | 3fe5b64a768000000000 | "icpc -mlong-double-80" | -ftz                        | gt   | d
- 0.0000000212214503747532035 | 3fe5b64a768000000000 | "icpc -mlong-double-80" | -funsafe-math-optimizations | gt   | d
- 0.0000000212214503747532035 | 3fe5b64a768000000000 | "icpc -mlong-double-80" | -mfpmath=sse -mtune=native  | gt   | d
- 0.0000000212214503747532035 | 3fe5b64a768000000000 | "icpc -mlong-double-80" | -mp1                        | gt   | d
- 0.0000000212214503747532035 | 3fe5b64a768000000000 | "icpc -mlong-double-80" | -no-fma                     | gt   | d
- 0.0000000212214503747532035 | 3fe5b64a768000000000 | "icpc -mlong-double-80" | -no-ftz                     | gt   | d
- 0.0000000212214503747532035 | 3fe5b64a768000000000 | "icpc -mlong-double-80" | -no-prec-div                | gt   | d
- 0.0000000212214503747532035 | 3fe5b64a768000000000 | "icpc -mlong-double-80" | -O2                         | gt   | d
- 0.0000000212214503747532035 | 3fe5b64a768000000000 | "icpc -mlong-double-80" | -O3                         | gt   | d
- 0.0000000212214503747532035 | 3fe5b64a768000000000 | "icpc -mlong-double-80" | -prec-div                   | gt   | d
-(57 rows)
+              s              |        score0        |       compiler        |          switches           | sort | precision
+-----------------------------+----------------------+-----------------------+-----------------------------+------+-----------
+0.0000000000036406433423508 | 3fd98018000000000000 | g++                   |                             | gt   | d
+0.0000000000036406433423508 | 3fd98018000000000000 | g++                   | -fassociative-math          | gt   | d
+0.0000000000036406433423508 | 3fd98018000000000000 | g++                   | -fcx-fortran-rules          | gt   | d
+0.0000000000036406433423508 | 3fd98018000000000000 | g++                   | -fcx-limited-range          | gt   | d
+0.0000000000036406433423508 | 3fd98018000000000000 | g++                   | -fexcess-precision=fast     | gt   | d
+0.0000000000036406433423508 | 3fd98018000000000000 | g++                   | -ffast-math                 | gt   | d
+0.0000000000036406433423508 | 3fd98018000000000000 | g++                   | -ffinite-math-only          | gt   | d
+0.0000000000036406433423508 | 3fd98018000000000000 | g++                   | -ffloat-store               | gt   | d
+0.0000000000036406433423508 | 3fd98018000000000000 | g++                   | -ffp-contract=on            | gt   | d
+0.0000000000036406433423508 | 3fd98018000000000000 | g++                   | -fmerge-all-constants       | gt   | d
+0.0000000000036406433423508 | 3fd98018000000000000 | g++                   | -fno-trapping-math          | gt   | d
+0.0000000000036406433423508 | 3fd98018000000000000 | g++                   | -freciprocal-math           | gt   | d
+0.0000000000036406433423508 | 3fd98018000000000000 | g++                   | -frounding-math             | gt   | d
+0.0000000000036406433423508 | 3fd98018000000000000 | g++                   | -fsignaling-nans            | gt   | d
+0.0000000000036406433423508 | 3fd98018000000000000 | g++                   | -funsafe-math-optimizations | gt   | d
+0.0000000000036406433423508 | 3fd98018000000000000 | g++                   | -mavx                       | gt   | d
+0.0000000000036406433423508 | 3fd98018000000000000 | g++                   | -mfpmath=sse -mtune=native  | gt   | d
+0.0000000000036406433423508 | 3fd98018000000000000 | g++                   | -O0                         | gt   | d
+0.0000000000036406433423508 | 3fd98018000000000000 | g++                   | -O1                         | gt   | d
+0.0000000000036406433423508 | 3fd98018000000000000 | g++                   | -O2                         | gt   | d
+0.0000000000036406433423508 | 3fd98018000000000000 | g++                   | -O3                         | gt   | d
+0.0000000000036406433423508 | 3fd98018000000000000 | icpc -mlong-double-80 | -fp-model=double            | gt   | d
+0.0000000000036406433423508 | 3fd98018000000000000 | icpc -mlong-double-80 | -fp-model=extended          | gt   | d
+0.0000000000036406433423508 | 3fd98018000000000000 | icpc -mlong-double-80 | -fp-model=precise           | gt   | d
+0.0000000000036406433423508 | 3fd98018000000000000 | icpc -mlong-double-80 | -fp-model=source            | gt   | d
+0.0000000000036406433423508 | 3fd98018000000000000 | icpc -mlong-double-80 | -fp-model=strict            | gt   | d
+0.0000000000036406433423508 | 3fd98018000000000000 | icpc -mlong-double-80 | -frounding-math             | gt   | d
+0.0000000000036406433423508 | 3fd98018000000000000 | icpc -mlong-double-80 | -mavx                       | gt   | d
+0.0000000000036406433423508 | 3fd98018000000000000 | icpc -mlong-double-80 | -O0                         | gt   | d
+0.0000000000036406433423508 | 3fd98018000000000000 | icpc -mlong-double-80 | -O1                         | gt   | d
+0.0000000212214503747532035 | 3fe5b64a768000000000 | icpc -mlong-double-80 |                             | gt   | d
+0.0000000212214503747532035 | 3fe5b64a768000000000 | icpc -mlong-double-80 | -fassociative-math          | gt   | d
+0.0000000212214503747532035 | 3fe5b64a768000000000 | icpc -mlong-double-80 | -fcx-fortran-rules          | gt   | d
+0.0000000212214503747532035 | 3fe5b64a768000000000 | icpc -mlong-double-80 | -fcx-limited-range          | gt   | d
+0.0000000212214503747532035 | 3fe5b64a768000000000 | icpc -mlong-double-80 | -fexcess-precision=fast     | gt   | d
+0.0000000212214503747532035 | 3fe5b64a768000000000 | icpc -mlong-double-80 | -fexcess-precision=standard | gt   | d
+0.0000000212214503747532035 | 3fe5b64a768000000000 | icpc -mlong-double-80 | -ffast-math                 | gt   | d
+0.0000000212214503747532035 | 3fe5b64a768000000000 | icpc -mlong-double-80 | -ffinite-math-only          | gt   | d
+0.0000000212214503747532035 | 3fe5b64a768000000000 | icpc -mlong-double-80 | -ffloat-store               | gt   | d
+0.0000000212214503747532035 | 3fe5b64a768000000000 | icpc -mlong-double-80 | -ffp-contract=on            | gt   | d
+0.0000000212214503747532035 | 3fe5b64a768000000000 | icpc -mlong-double-80 | -fma                        | gt   | d
+0.0000000212214503747532035 | 3fe5b64a768000000000 | icpc -mlong-double-80 | -fmerge-all-constants       | gt   | d
+0.0000000212214503747532035 | 3fe5b64a768000000000 | icpc -mlong-double-80 | -fno-trapping-math          | gt   | d
+0.0000000212214503747532035 | 3fe5b64a768000000000 | icpc -mlong-double-80 | -fp-model fast=1            | gt   | d
+0.0000000212214503747532035 | 3fe5b64a768000000000 | icpc -mlong-double-80 | -fp-model fast=2            | gt   | d
+0.0000000212214503747532035 | 3fe5b64a768000000000 | icpc -mlong-double-80 | -fp-port                    | gt   | d
+0.0000000212214503747532035 | 3fe5b64a768000000000 | icpc -mlong-double-80 | -fp-trap=common             | gt   | d
+0.0000000212214503747532035 | 3fe5b64a768000000000 | icpc -mlong-double-80 | -freciprocal-math           | gt   | d
+0.0000000212214503747532035 | 3fe5b64a768000000000 | icpc -mlong-double-80 | -fsignaling-nans            | gt   | d
+0.0000000212214503747532035 | 3fe5b64a768000000000 | icpc -mlong-double-80 | -fsingle-precision-constant | gt   | d
+0.0000000212214503747532035 | 3fe5b64a768000000000 | icpc -mlong-double-80 | -ftz                        | gt   | d
+0.0000000212214503747532035 | 3fe5b64a768000000000 | icpc -mlong-double-80 | -funsafe-math-optimizations | gt   | d
+0.0000000212214503747532035 | 3fe5b64a768000000000 | icpc -mlong-double-80 | -mfpmath=sse -mtune=native  | gt   | d
+0.0000000212214503747532035 | 3fe5b64a768000000000 | icpc -mlong-double-80 | -mp1                        | gt   | d
+0.0000000212214503747532035 | 3fe5b64a768000000000 | icpc -mlong-double-80 | -no-fma                     | gt   | d
+0.0000000212214503747532035 | 3fe5b64a768000000000 | icpc -mlong-double-80 | -no-ftz                     | gt   | d
+0.0000000212214503747532035 | 3fe5b64a768000000000 | icpc -mlong-double-80 | -no-prec-div                | gt   | d
+0.0000000212214503747532035 | 3fe5b64a768000000000 | icpc -mlong-double-80 | -O2                         | gt   | d
+0.0000000212214503747532035 | 3fe5b64a768000000000 | icpc -mlong-double-80 | -O3                         | gt   | d
+0.0000000212214503747532035 | 3fe5b64a768000000000 | icpc -mlong-double-80 | -prec-div                   | gt   | d
+(60 rows)
+
 
 ```
 
-Here we're showing two different results with a given precision and reduction sort.
+This is an interesting example, where we can find two different compilers on the same host, using the same reduction sort
+and the same precision giving different results (and both compilers, Intel and gcc, using their default options, no flags).
 
-Why is this?  Let's dig into two different equivalance classes' disassembly (using these two):
+We will begin to explore this by going into the detailed output of the compiled tests, which will help us identify
+where we are getting a different sequence of assembled machine instructions that produce the differences.
 
- 0.0000000000036406433423508 | 3fd98018000000000000 | "icpc -mlong-double-80" | -O1                         | gt   | d
- 0.0000000212214503747532035 | 3fe5b64a768000000000 | "icpc -mlong-double-80" | [fmpodstr]                             | gt   | d
- 
+We'll explore why 
 
-[the fmpods version]
+```
+0.0000000000036406433423508 | 3fd98018000000000000 | g++                   |                             | gt   | d
+0.0000000212214503747532035 | 3fe5b64a768000000000 | icpc -mlong-double-80 |                             | gt   | d
 ```
 
-0000000000412810 <void Vector<double>::reduce<Vector<double>::operator^(Vector<double> const&) const::{lambda(double)#1}, std::vector<double, std::allocator<double> > >(std::vector<double, std::allocator<double> >&, Vector<double>::operator^(Vector<double> const&) const::{lambda(double)#1} const&) const>:
-  412810:	41 55                	push   %r13
-  412812:	41 56                	push   %r14
-  412814:	48 83 ec 28          	sub    $0x28,%rsp
-  412818:	49 89 f5             	mov    %rsi,%r13
-  41281b:	8b 47 18             	mov    0x18(%rdi),%eax
-  41281e:	49 89 d6             	mov    %rdx,%r14
-  412821:	a9 fe ff ff ff       	test   $0xfffffffe,%eax
-  412826:	49 8b 7d 00          	mov    0x0(%r13),%rdi
-  41282a:	49 8b 75 08          	mov    0x8(%r13),%rsi
-  41282e:	0f 85 f2 04 00 00    	jne    412d26 <void Vector<double>::reduce<Vector<double>::operator^(Vector<double> const&) const::{lambda(double)#1}, std::vector<double, std::allocator<double> > >(std::vector<double, std::allocator<double> >&, Vector<double>::operator^(Vector<double> const&) const::{lambda(double)#1} const&) const+0x516>
-  412834:	85 c0                	test   %eax,%eax
-  412836:	0f 85 6b 02 00 00    	jne    412aa7 <void Vector<double>::reduce<Vector<double>::operator^(Vector<double> const&) const::{lambda(double)#1}, std::vector<double, std::allocator<double> > >(std::vector<double, std::allocator<double> >&, Vector<double>::operator^(Vector<double> const&) const::{lambda(double)#1} const&) const+0x297>
-  41283c:	48 3b fe             	cmp    %rsi,%rdi
-  41283f:	0f 84 e1 04 00 00    	je     412d26 <void Vector<double>::reduce<Vector<double>::operator^(Vector<double> const&) const::{lambda(double)#1}, std::vector<double, std::allocator<double> > >(std::vector<double, std::allocator<double> >&, Vector<double>::operator^(Vector<double> const&) const::{lambda(double)#1} const&) const+0x516>
-  412845:	48 89 f0             	mov    %rsi,%rax
-  412848:	48 2b c7             	sub    %rdi,%rax
-  41284b:	48 c1 f8 03          	sar    $0x3,%rax
-  41284f:	48 0f bd d0          	bsr    %rax,%rdx
-  412853:	48 89 74 24 18       	mov    %rsi,0x18(%rsp)
-  412858:	f7 da                	neg    %edx
-  41285a:	83 c2 3f             	add    $0x3f,%edx
-  41285d:	48 89 7c 24 20       	mov    %rdi,0x20(%rsp)
-  412862:	48 83 c4 f0          	add    $0xfffffffffffffff0,%rsp
-  412866:	48 63 d2             	movslq %edx,%rdx
-  412869:	49 89 e0             	mov    %rsp,%r8
-  41286c:	48 03 d2             	add    %rdx,%rdx
-  41286f:	48 f7 da             	neg    %rdx
-  412872:	8a 4c 24 10          	mov    0x10(%rsp),%cl
-  412876:	48 83 c2 7e          	add    $0x7e,%rdx
-  41287a:	41 88 08             	mov    %cl,(%r8)
-  41287d:	e8 9e 06 00 00       	callq  412f20 <void std::__introsort_loop<__gnu_cxx::__normal_iterator<double*, std::vector<double, std::allocator<double> > >, long, void Vector<double>::reduce<Vector<double>::operator^(Vector<double> const&) const::{lambda(double)#1}, std::vector<double, std::allocator<double> > >(std::vector<double, std::allocator<double> >&, Vector<double>::operator^(Vector<double> const&) const::{lambda(double)#1} const&) const::{lambda(double, double)#1}>(__gnu_cxx::__normal_iterator<double*, std::vector<double, std::allocator<double> > >, {lambda(double, double)#1}, long, void Vector<double>::reduce<Vector<double>::operator^(Vector<double> const&) const::{lambda(double)#1}, std::vector<double, std::allocator<double> > >(std::vector<double, std::allocator<double> >&, Vector<double>::operator^(Vector<double> const&) const::{lambda(double)#1} const&) const::{lambda(double, double)#1})>
-  412882:	48 83 c4 10          	add    $0x10,%rsp
-  412886:	48 8b 4c 24 18       	mov    0x18(%rsp),%rcx
-  41288b:	48 89 c8             	mov    %rcx,%rax
-  41288e:	48 8b 74 24 20       	mov    0x20(%rsp),%rsi
-  412893:	48 2b c6             	sub    %rsi,%rax
-  412896:	48 c1 f8 03          	sar    $0x3,%rax
-  41289a:	48 83 f8 10          	cmp    $0x10,%rax
-  41289e:	0f 8e 3e 01 00 00    	jle    4129e2 <void Vector<double>::reduce<Vector<double>::operator^(Vector<double> const&) const::{lambda(double)#1}, std::vector<double, std::allocator<double> > >(std::vector<double, std::allocator<double> >&, Vector<double>::operator^(Vector<double> const&) const::{lambda(double)#1} const&) const+0x1d2>
-  4128a4:	48 8d 96 80 00 00 00 	lea    0x80(%rsi),%rdx
-  4128ab:	48 8d 46 08          	lea    0x8(%rsi),%rax
-  4128af:	48 89 5c 24 10       	mov    %rbx,0x10(%rsp)
-  4128b4:	48 89 c3             	mov    %rax,%rbx
-  4128b7:	48 89 6c 24 08       	mov    %rbp,0x8(%rsp)
-  4128bc:	48 89 d5             	mov    %rdx,%rbp
-  4128bf:	f2 0f 10 13          	movsd  (%rbx),%xmm2
-  4128c3:	f2 0f 10 06          	movsd  (%rsi),%xmm0
-  4128c7:	0f 28 ca             	movaps %xmm2,%xmm1
-  4128ca:	0f 54 0d 3f 2b 02 00 	andps  0x22b3f(%rip),%xmm1        # 435410 <__$U459.0.1356+0x54>
-  4128d1:	0f 54 05 38 2b 02 00 	andps  0x22b38(%rip),%xmm0        # 435410 <__$U459.0.1356+0x54>
-  4128d8:	66 0f 2f c1          	comisd %xmm1,%xmm0
-  4128dc:	76 38                	jbe    412916 <void Vector<double>::reduce<Vector<double>::operator^(Vector<double> const&) const::{lambda(double)#1}, std::vector<double, std::allocator<double> > >(std::vector<double, std::allocator<double> >&, Vector<double>::operator^(Vector<double> const&) const::{lambda(double)#1} const&) const+0x106>
-  4128de:	48 89 da             	mov    %rbx,%rdx
-  4128e1:	48 2b d6             	sub    %rsi,%rdx
-  4128e4:	48 c1 fa 03          	sar    $0x3,%rdx
-  4128e8:	48 85 d2             	test   %rdx,%rdx
-  4128eb:	74 23                	je     412910 <void Vector<double>::reduce<Vector<double>::operator^(Vector<double> const&) const::{lambda(double)#1}, std::vector<double, std::allocator<double> > >(std::vector<double, std::allocator<double> >&, Vector<double>::operator^(Vector<double> const&) const::{lambda(double)#1} const&) const+0x100>
-  4128ed:	48 c1 e2 03          	shl    $0x3,%rdx
-  4128f1:	48 89 d1             	mov    %rdx,%rcx
-  4128f4:	48 f7 d9             	neg    %rcx
-  4128f7:	f2 0f 11 14 24       	movsd  %xmm2,(%rsp)
-  4128fc:	48 8d 7c 0b 08       	lea    0x8(%rbx,%rcx,1),%rdi
-  412901:	e8 6a 9b 01 00       	callq  42c470 <_intel_fast_memmove>
-  412906:	f2 0f 10 14 24       	movsd  (%rsp),%xmm2
-  41290b:	48 8b 74 24 20       	mov    0x20(%rsp),%rsi
-  412910:	f2 0f 11 16          	movsd  %xmm2,(%rsi)
-  412914:	eb 40                	jmp    412956 <void Vector<double>::reduce<Vector<double>::operator^(Vector<double> const&) const::{lambda(double)#1}, std::vector<double, std::allocator<double> > >(std::vector<double, std::allocator<double> >&, Vector<double>::operator^(Vector<double> const&) const::{lambda(double)#1} const&) const+0x146>
-  412916:	f2 0f 10 43 f8       	movsd  -0x8(%rbx),%xmm0
-  41291b:	48 8d 4b f0          	lea    -0x10(%rbx),%rcx
-  41291f:	0f 28 d8             	movaps %xmm0,%xmm3
-  412922:	48 89 df             	mov    %rbx,%rdi
-  412925:	0f 54 1d e4 2a 02 00 	andps  0x22ae4(%rip),%xmm3        # 435410 <__$U459.0.1356+0x54>
-  41292c:	66 0f 2f d9          	comisd %xmm1,%xmm3
-  412930:	76 20                	jbe    412952 <void Vector<double>::reduce<Vector<double>::operator^(Vector<double> const&) const::{lambda(double)#1}, std::vector<double, std::allocator<double> > >(std::vector<double, std::allocator<double> >&, Vector<double>::operator^(Vector<double> const&) const::{lambda(double)#1} const&) const+0x142>
-  412932:	f2 0f 11 07          	movsd  %xmm0,(%rdi)
-  412936:	48 8d 79 08          	lea    0x8(%rcx),%rdi
-  41293a:	f2 0f 10 01          	movsd  (%rcx),%xmm0
-  41293e:	48 83 c1 f8          	add    $0xfffffffffffffff8,%rcx
-  412942:	0f 28 d8             	movaps %xmm0,%xmm3
-  412945:	0f 54 1d c4 2a 02 00 	andps  0x22ac4(%rip),%xmm3        # 435410 <__$U459.0.1356+0x54>
-  41294c:	66 0f 2f d9          	comisd %xmm1,%xmm3
-  412950:	77 e0                	ja     412932 <void Vector<double>::reduce<Vector<double>::operator^(Vector<double> const&) const::{lambda(double)#1}, std::vector<double, std::allocator<double> > >(std::vector<double, std::allocator<double> >&, Vector<double>::operator^(Vector<double> const&) const::{lambda(double)#1} const&) const+0x122>
-  412952:	f2 0f 11 17          	movsd  %xmm2,(%rdi)
-  412956:	48 83 c3 08          	add    $0x8,%rbx
-  41295a:	48 3b dd             	cmp    %rbp,%rbx
-  41295d:	0f 85 5c ff ff ff    	jne    4128bf <void Vector<double>::reduce<Vector<double>::operator^(Vector<double> const&) const::{lambda(double)#1}, std::vector<double, std::allocator<double> > >(std::vector<double, std::allocator<double> >&, Vector<double>::operator^(Vector<double> const&) const::{lambda(double)#1} const&) const+0xaf>
-  412963:	48 8b 5c 24 10       	mov    0x10(%rsp),%rbx
-  412968:	48 8b 6c 24 08       	mov    0x8(%rsp),%rbp
-  41296d:	48 8b 44 24 18       	mov    0x18(%rsp),%rax
-  412972:	48 81 c6 80 00 00 00 	add    $0x80,%rsi
-  412979:	48 3b f0             	cmp    %rax,%rsi
-  41297c:	74 57                	je     4129d5 <void Vector<double>::reduce<Vector<double>::operator^(Vector<double> const&) const::{lambda(double)#1}, std::vector<double, std::allocator<double> > >(std::vector<double, std::allocator<double> >&, Vector<double>::operator^(Vector<double> const&) const::{lambda(double)#1} const&) const+0x1c5>
-  41297e:	f2 0f 10 16          	movsd  (%rsi),%xmm2
-  412982:	48 8d 56 f0          	lea    -0x10(%rsi),%rdx
-  412986:	f2 0f 10 46 f8       	movsd  -0x8(%rsi),%xmm0
-  41298b:	0f 28 ca             	movaps %xmm2,%xmm1
-  41298e:	0f 28 d8             	movaps %xmm0,%xmm3
-  412991:	48 89 f1             	mov    %rsi,%rcx
-  412994:	0f 54 0d 75 2a 02 00 	andps  0x22a75(%rip),%xmm1        # 435410 <__$U459.0.1356+0x54>
-  41299b:	0f 54 1d 6e 2a 02 00 	andps  0x22a6e(%rip),%xmm3        # 435410 <__$U459.0.1356+0x54>
-  4129a2:	66 0f 2f d9          	comisd %xmm1,%xmm3
-  4129a6:	76 20                	jbe    4129c8 <void Vector<double>::reduce<Vector<double>::operator^(Vector<double> const&) const::{lambda(double)#1}, std::vector<double, std::allocator<double> > >(std::vector<double, std::allocator<double> >&, Vector<double>::operator^(Vector<double> const&) const::{lambda(double)#1} const&) const+0x1b8>
-  4129a8:	f2 0f 11 01          	movsd  %xmm0,(%rcx)
-  4129ac:	48 8d 4a 08          	lea    0x8(%rdx),%rcx
-  4129b0:	f2 0f 10 02          	movsd  (%rdx),%xmm0
-  4129b4:	48 83 c2 f8          	add    $0xfffffffffffffff8,%rdx
-  4129b8:	0f 28 d8             	movaps %xmm0,%xmm3
-  4129bb:	0f 54 1d 4e 2a 02 00 	andps  0x22a4e(%rip),%xmm3        # 435410 <__$U459.0.1356+0x54>
-  4129c2:	66 0f 2f d9          	comisd %xmm1,%xmm3
-  4129c6:	77 e0                	ja     4129a8 <void Vector<double>::reduce<Vector<double>::operator^(Vector<double> const&) const::{lambda(double)#1}, std::vector<double, std::allocator<double> > >(std::vector<double, std::allocator<double> >&, Vector<double>::operator^(Vector<double> const&) const::{lambda(double)#1} const&) const+0x198>
-  4129c8:	48 83 c6 08          	add    $0x8,%rsi
-  4129cc:	f2 0f 11 11          	movsd  %xmm2,(%rcx)
-  4129d0:	48 3b f0             	cmp    %rax,%rsi
-  4129d3:	75 a9                	jne    41297e <void Vector<double>::reduce<Vector<double>::operator^(Vector<double> const&) const::{lambda(double)#1}, std::vector<double, std::allocator<double> > >(std::vector<double, std::allocator<double> >&, Vector<double>::operator^(Vector<double> const&) const::{lambda(double)#1} const&) const+0x16e>
-  4129d5:	49 8b 7d 00          	mov    0x0(%r13),%rdi
-  4129d9:	49 8b 75 08          	mov    0x8(%r13),%rsi
-  4129dd:	e9 44 03 00 00       	jmpq   412d26 <void Vector<double>::reduce<Vector<double>::operator^(Vector<double> const&) const::{lambda(double)#1}, std::vector<double, std::allocator<double> > >(std::vector<double, std::allocator<double> >&, Vector<double>::operator^(Vector<double> const&) const::{lambda(double)#1} const&) const+0x516>
-  4129e2:	48 3b f1             	cmp    %rcx,%rsi
-  4129e5:	74 ee                	je     4129d5 <void Vector<double>::reduce<Vector<double>::operator^(Vector<double> const&) const::{lambda(double)#1}, std::vector<double, std::allocator<double> > >(std::vector<double, std::allocator<double> >&, Vector<double>::operator^(Vector<double> const&) const::{lambda(double)#1} const&) const+0x1c5>
-  4129e7:	48 8d 46 08          	lea    0x8(%rsi),%rax
-  4129eb:	48 3b c1             	cmp    %rcx,%rax
-  4129ee:	74 e5                	je     4129d5 <void Vector<double>::reduce<Vector<double>::operator^(Vector<double> const&) const::{lambda(double)#1}, std::vector<double, std::allocator<double> > >(std::vector<double, std::allocator<double> >&, Vector<double>::operator^(Vector<double> const&) const::{lambda(double)#1} const&) const+0x1c5>
-  4129f0:	48 89 6c 24 08       	mov    %rbp,0x8(%rsp)
-  4129f5:	48 89 c5             	mov    %rax,%rbp
-  4129f8:	f2 0f 10 55 00       	movsd  0x0(%rbp),%xmm2
-  4129fd:	f2 0f 10 06          	movsd  (%rsi),%xmm0
-  412a01:	0f 28 ca             	movaps %xmm2,%xmm1
-  412a04:	0f 54 0d 05 2a 02 00 	andps  0x22a05(%rip),%xmm1        # 435410 <__$U459.0.1356+0x54>
-  412a0b:	0f 54 05 fe 29 02 00 	andps  0x229fe(%rip),%xmm0        # 435410 <__$U459.0.1356+0x54>
-  412a12:	66 0f 2f c1          	comisd %xmm1,%xmm0
-  412a16:	76 3d                	jbe    412a55 <void Vector<double>::reduce<Vector<double>::operator^(Vector<double> const&) const::{lambda(double)#1}, std::vector<double, std::allocator<double> > >(std::vector<double, std::allocator<double> >&, Vector<double>::operator^(Vector<double> const&) const::{lambda(double)#1} const&) const+0x245>
-  412a18:	48 89 ea             	mov    %rbp,%rdx
-  412a1b:	48 2b d6             	sub    %rsi,%rdx
-  412a1e:	48 c1 fa 03          	sar    $0x3,%rdx
-  412a22:	48 85 d2             	test   %rdx,%rdx
-  412a25:	74 28                	je     412a4f <void Vector<double>::reduce<Vector<double>::operator^(Vector<double> const&) const::{lambda(double)#1}, std::vector<double, std::allocator<double> > >(std::vector<double, std::allocator<double> >&, Vector<double>::operator^(Vector<double> const&) const::{lambda(double)#1} const&) const+0x23f>
-  412a27:	48 c1 e2 03          	shl    $0x3,%rdx
-  412a2b:	48 89 d1             	mov    %rdx,%rcx
-  412a2e:	48 f7 d9             	neg    %rcx
-  412a31:	f2 0f 11 14 24       	movsd  %xmm2,(%rsp)
-  412a36:	48 8d 7c 0d 08       	lea    0x8(%rbp,%rcx,1),%rdi
-  412a3b:	e8 30 9a 01 00       	callq  42c470 <_intel_fast_memmove>
-  412a40:	f2 0f 10 14 24       	movsd  (%rsp),%xmm2
-  412a45:	48 8b 74 24 20       	mov    0x20(%rsp),%rsi
-  412a4a:	48 8b 4c 24 18       	mov    0x18(%rsp),%rcx
-  412a4f:	f2 0f 11 16          	movsd  %xmm2,(%rsi)
-  412a53:	eb 40                	jmp    412a95 <void Vector<double>::reduce<Vector<double>::operator^(Vector<double> const&) const::{lambda(double)#1}, std::vector<double, std::allocator<double> > >(std::vector<double, std::allocator<double> >&, Vector<double>::operator^(Vector<double> const&) const::{lambda(double)#1} const&) const+0x285>
-  412a55:	f2 0f 10 45 f8       	movsd  -0x8(%rbp),%xmm0
-  412a5a:	48 8d 55 f0          	lea    -0x10(%rbp),%rdx
-  412a5e:	0f 28 d8             	movaps %xmm0,%xmm3
-  412a61:	48 89 ef             	mov    %rbp,%rdi
-  412a64:	0f 54 1d a5 29 02 00 	andps  0x229a5(%rip),%xmm3        # 435410 <__$U459.0.1356+0x54>
-  412a6b:	66 0f 2f d9          	comisd %xmm1,%xmm3
-  412a6f:	76 20                	jbe    412a91 <void Vector<double>::reduce<Vector<double>::operator^(Vector<double> const&) const::{lambda(double)#1}, std::vector<double, std::allocator<double> > >(std::vector<double, std::allocator<double> >&, Vector<double>::operator^(Vector<double> const&) const::{lambda(double)#1} const&) const+0x281>
-  412a71:	f2 0f 11 07          	movsd  %xmm0,(%rdi)
-  412a75:	48 8d 7a 08          	lea    0x8(%rdx),%rdi
-  412a79:	f2 0f 10 02          	movsd  (%rdx),%xmm0
-  412a7d:	48 83 c2 f8          	add    $0xfffffffffffffff8,%rdx
-  412a81:	0f 28 d8             	movaps %xmm0,%xmm3
-  412a84:	0f 54 1d 85 29 02 00 	andps  0x22985(%rip),%xmm3        # 435410 <__$U459.0.1356+0x54>
-  412a8b:	66 0f 2f d9          	comisd %xmm1,%xmm3
-  412a8f:	77 e0                	ja     412a71 <void Vector<double>::reduce<Vector<double>::operator^(Vector<double> const&) const::{lambda(double)#1}, std::vector<double, std::allocator<double> > >(std::vector<double, std::allocator<double> >&, Vector<double>::operator^(Vector<double> const&) const::{lambda(double)#1} const&) const+0x261>
-  412a91:	f2 0f 11 17          	movsd  %xmm2,(%rdi)
-  412a95:	48 83 c5 08          	add    $0x8,%rbp
-  412a99:	48 3b e9             	cmp    %rcx,%rbp
-  412a9c:	0f 85 56 ff ff ff    	jne    4129f8 <void Vector<double>::reduce<Vector<double>::operator^(Vector<double> const&) const::{lambda(double)#1}, std::vector<double, std::allocator<double> > >(std::vector<double, std::allocator<double> >&, Vector<double>::operator^(Vector<double> const&) const::{lambda(double)#1} const&) const+0x1e8>
-  412aa2:	e9 72 02 00 00       	jmpq   412d19 <void Vector<double>::reduce<Vector<double>::operator^(Vector<double> const&) const::{lambda(double)#1}, std::vector<double, std::allocator<double> > >(std::vector<double, std::allocator<double> >&, Vector<double>::operator^(Vector<double> const&) const::{lambda(double)#1} const&) const+0x509>
-  412aa7:	48 3b fe             	cmp    %rsi,%rdi
-  412aaa:	0f 84 76 02 00 00    	je     412d26 <void Vector<double>::reduce<Vector<double>::operator^(Vector<double> const&) const::{lambda(double)#1}, std::vector<double, std::allocator<double> > >(std::vector<double, std::allocator<double> >&, Vector<double>::operator^(Vector<double> const&) const::{lambda(double)#1} const&) const+0x516>
-  412ab0:	48 89 f0             	mov    %rsi,%rax
-  412ab3:	48 2b c7             	sub    %rdi,%rax
-  412ab6:	48 c1 f8 03          	sar    $0x3,%rax
-  412aba:	48 0f bd d0          	bsr    %rax,%rdx
-  412abe:	48 89 74 24 18       	mov    %rsi,0x18(%rsp)
-  412ac3:	f7 da                	neg    %edx
-  412ac5:	83 c2 3f             	add    $0x3f,%edx
-  412ac8:	48 89 7c 24 20       	mov    %rdi,0x20(%rsp)
-  412acd:	48 83 c4 f0          	add    $0xfffffffffffffff0,%rsp
-  412ad1:	48 63 d2             	movslq %edx,%rdx
-  412ad4:	49 89 e0             	mov    %rsp,%r8
-  412ad7:	48 03 d2             	add    %rdx,%rdx
-  412ada:	48 f7 da             	neg    %rdx
-  412add:	8a 4c 24 10          	mov    0x10(%rsp),%cl
-  412ae1:	48 83 c2 7e          	add    $0x7e,%rdx
-  412ae5:	41 88 08             	mov    %cl,(%r8)
-  412ae8:	e8 03 08 00 00       	callq  4132f0 <void std::__introsort_loop<__gnu_cxx::__normal_iterator<double*, std::vector<double, std::allocator<double> > >, long, void Vector<double>::reduce<Vector<double>::operator^(Vector<double> const&) const::{lambda(double)#1}, std::vector<double, std::allocator<double> > >(std::vector<double, std::allocator<double> >&, Vector<double>::operator^(Vector<double> const&) const::{lambda(double)#1} const&) const::{lambda(double, double)#2}>(__gnu_cxx::__normal_iterator<double*, std::vector<double, std::allocator<double> > >, {lambda(double, double)#2}, long, void Vector<double>::reduce<Vector<double>::operator^(Vector<double> const&) const::{lambda(double)#1}, std::vector<double, std::allocator<double> > >(std::vector<double, std::allocator<double> >&, Vector<double>::operator^(Vector<double> const&) const::{lambda(double)#1} const&) const::{lambda(double, double)#2})>
-  412aed:	48 83 c4 10          	add    $0x10,%rsp
-  412af1:	48 8b 4c 24 18       	mov    0x18(%rsp),%rcx
-  412af6:	48 89 c8             	mov    %rcx,%rax
-  412af9:	48 8b 74 24 20       	mov    0x20(%rsp),%rsi
-  412afe:	48 2b c6             	sub    %rsi,%rax
-  412b01:	48 c1 f8 03          	sar    $0x3,%rax
-  412b05:	48 83 f8 10          	cmp    $0x10,%rax
-  412b09:	0f 8e 42 01 00 00    	jle    412c51 <void Vector<double>::reduce<Vector<double>::operator^(Vector<double> const&) const::{lambda(double)#1}, std::vector<double, std::allocator<double> > >(std::vector<double, std::allocator<double> >&, Vector<double>::operator^(Vector<double> const&) const::{lambda(double)#1} const&) const+0x441>
-  412b0f:	48 8d 96 80 00 00 00 	lea    0x80(%rsi),%rdx
-  412b16:	48 8d 46 08          	lea    0x8(%rsi),%rax
-  412b1a:	48 89 5c 24 10       	mov    %rbx,0x10(%rsp)
-  412b1f:	48 89 c3             	mov    %rax,%rbx
-  412b22:	48 89 6c 24 08       	mov    %rbp,0x8(%rsp)
-  412b27:	48 89 d5             	mov    %rdx,%rbp
-  412b2a:	f2 0f 10 13          	movsd  (%rbx),%xmm2
-  412b2e:	f2 0f 10 06          	movsd  (%rsi),%xmm0
-  412b32:	0f 28 ca             	movaps %xmm2,%xmm1
-  412b35:	0f 54 0d d4 28 02 00 	andps  0x228d4(%rip),%xmm1        # 435410 <__$U459.0.1356+0x54>
-  412b3c:	0f 54 05 cd 28 02 00 	andps  0x228cd(%rip),%xmm0        # 435410 <__$U459.0.1356+0x54>
-  412b43:	66 0f 2f c8          	comisd %xmm0,%xmm1
-  412b47:	76 38                	jbe    412b81 <void Vector<double>::reduce<Vector<double>::operator^(Vector<double> const&) const::{lambda(double)#1}, std::vector<double, std::allocator<double> > >(std::vector<double, std::allocator<double> >&, Vector<double>::operator^(Vector<double> const&) const::{lambda(double)#1} const&) const+0x371>
-  412b49:	48 89 da             	mov    %rbx,%rdx
-  412b4c:	48 2b d6             	sub    %rsi,%rdx
-  412b4f:	48 c1 fa 03          	sar    $0x3,%rdx
-  412b53:	48 85 d2             	test   %rdx,%rdx
-  412b56:	74 23                	je     412b7b <void Vector<double>::reduce<Vector<double>::operator^(Vector<double> const&) const::{lambda(double)#1}, std::vector<double, std::allocator<double> > >(std::vector<double, std::allocator<double> >&, Vector<double>::operator^(Vector<double> const&) const::{lambda(double)#1} const&) const+0x36b>
-  412b58:	48 c1 e2 03          	shl    $0x3,%rdx
-  412b5c:	48 89 d1             	mov    %rdx,%rcx
-  412b5f:	48 f7 d9             	neg    %rcx
-  412b62:	f2 0f 11 14 24       	movsd  %xmm2,(%rsp)
-  412b67:	48 8d 7c 0b 08       	lea    0x8(%rbx,%rcx,1),%rdi
-  412b6c:	e8 ff 98 01 00       	callq  42c470 <_intel_fast_memmove>
-  412b71:	f2 0f 10 14 24       	movsd  (%rsp),%xmm2
-  412b76:	48 8b 74 24 20       	mov    0x20(%rsp),%rsi
-  412b7b:	f2 0f 11 16          	movsd  %xmm2,(%rsi)
-  412b7f:	eb 40                	jmp    412bc1 <void Vector<double>::reduce<Vector<double>::operator^(Vector<double> const&) const::{lambda(double)#1}, std::vector<double, std::allocator<double> > >(std::vector<double, std::allocator<double> >&, Vector<double>::operator^(Vector<double> const&) const::{lambda(double)#1} const&) const+0x3b1>
-  412b81:	f2 0f 10 43 f8       	movsd  -0x8(%rbx),%xmm0
-  412b86:	48 8d 4b f0          	lea    -0x10(%rbx),%rcx
-  412b8a:	0f 28 d8             	movaps %xmm0,%xmm3
-  412b8d:	48 89 df             	mov    %rbx,%rdi
-  412b90:	0f 54 1d 79 28 02 00 	andps  0x22879(%rip),%xmm3        # 435410 <__$U459.0.1356+0x54>
-  412b97:	66 0f 2f cb          	comisd %xmm3,%xmm1
-  412b9b:	76 20                	jbe    412bbd <void Vector<double>::reduce<Vector<double>::operator^(Vector<double> const&) const::{lambda(double)#1}, std::vector<double, std::allocator<double> > >(std::vector<double, std::allocator<double> >&, Vector<double>::operator^(Vector<double> const&) const::{lambda(double)#1} const&) const+0x3ad>
-  412b9d:	f2 0f 11 07          	movsd  %xmm0,(%rdi)
-  412ba1:	48 8d 79 08          	lea    0x8(%rcx),%rdi
-  412ba5:	f2 0f 10 01          	movsd  (%rcx),%xmm0
-  412ba9:	48 83 c1 f8          	add    $0xfffffffffffffff8,%rcx
-  412bad:	0f 28 d8             	movaps %xmm0,%xmm3
-  412bb0:	0f 54 1d 59 28 02 00 	andps  0x22859(%rip),%xmm3        # 435410 <__$U459.0.1356+0x54>
-  412bb7:	66 0f 2f cb          	comisd %xmm3,%xmm1
-  412bbb:	77 e0                	ja     412b9d <void Vector<double>::reduce<Vector<double>::operator^(Vector<double> const&) const::{lambda(double)#1}, std::vector<double, std::allocator<double> > >(std::vector<double, std::allocator<double> >&, Vector<double>::operator^(Vector<double> const&) const::{lambda(double)#1} const&) const+0x38d>
-  412bbd:	f2 0f 11 17          	movsd  %xmm2,(%rdi)
-  412bc1:	48 83 c3 08          	add    $0x8,%rbx
-  412bc5:	48 3b dd             	cmp    %rbp,%rbx
-  412bc8:	0f 85 5c ff ff ff    	jne    412b2a <void Vector<double>::reduce<Vector<double>::operator^(Vector<double> const&) const::{lambda(double)#1}, std::vector<double, std::allocator<double> > >(std::vector<double, std::allocator<double> >&, Vector<double>::operator^(Vector<double> const&) const::{lambda(double)#1} const&) const+0x31a>
-  412bce:	48 8b 5c 24 10       	mov    0x10(%rsp),%rbx
-  412bd3:	48 8b 6c 24 08       	mov    0x8(%rsp),%rbp
-  412bd8:	48 8b 44 24 18       	mov    0x18(%rsp),%rax
-  412bdd:	48 81 c6 80 00 00 00 	add    $0x80,%rsi
-  412be4:	48 3b f0             	cmp    %rax,%rsi
-  412be7:	0f 84 e8 fd ff ff    	je     4129d5 <void Vector<double>::reduce<Vector<double>::operator^(Vector<double> const&) const::{lambda(double)#1}, std::vector<double, std::allocator<double> > >(std::vector<double, std::allocator<double> >&, Vector<double>::operator^(Vector<double> const&) const::{lambda(double)#1} const&) const+0x1c5>
-  412bed:	f2 0f 10 16          	movsd  (%rsi),%xmm2
-  412bf1:	48 8d 56 f0          	lea    -0x10(%rsi),%rdx
-  412bf5:	f2 0f 10 46 f8       	movsd  -0x8(%rsi),%xmm0
-  412bfa:	0f 28 ca             	movaps %xmm2,%xmm1
-  412bfd:	0f 28 d8             	movaps %xmm0,%xmm3
-  412c00:	48 89 f1             	mov    %rsi,%rcx
-  412c03:	0f 54 0d 06 28 02 00 	andps  0x22806(%rip),%xmm1        # 435410 <__$U459.0.1356+0x54>
-  412c0a:	0f 54 1d ff 27 02 00 	andps  0x227ff(%rip),%xmm3        # 435410 <__$U459.0.1356+0x54>
-  412c11:	66 0f 2f cb          	comisd %xmm3,%xmm1
-  412c15:	76 20                	jbe    412c37 <void Vector<double>::reduce<Vector<double>::operator^(Vector<double> const&) const::{lambda(double)#1}, std::vector<double, std::allocator<double> > >(std::vector<double, std::allocator<double> >&, Vector<double>::operator^(Vector<double> const&) const::{lambda(double)#1} const&) const+0x427>
-  412c17:	f2 0f 11 01          	movsd  %xmm0,(%rcx)
-  412c1b:	48 8d 4a 08          	lea    0x8(%rdx),%rcx
-  412c1f:	f2 0f 10 02          	movsd  (%rdx),%xmm0
-  412c23:	48 83 c2 f8          	add    $0xfffffffffffffff8,%rdx
-  412c27:	0f 28 d8             	movaps %xmm0,%xmm3
-  412c2a:	0f 54 1d df 27 02 00 	andps  0x227df(%rip),%xmm3        # 435410 <__$U459.0.1356+0x54>
-  412c31:	66 0f 2f cb          	comisd %xmm3,%xmm1
-  412c35:	77 e0                	ja     412c17 <void Vector<double>::reduce<Vector<double>::operator^(Vector<double> const&) const::{lambda(double)#1}, std::vector<double, std::allocator<double> > >(std::vector<double, std::allocator<double> >&, Vector<double>::operator^(Vector<double> const&) const::{lambda(double)#1} const&) const+0x407>
-  412c37:	48 83 c6 08          	add    $0x8,%rsi
-  412c3b:	f2 0f 11 11          	movsd  %xmm2,(%rcx)
-  412c3f:	48 3b f0             	cmp    %rax,%rsi
-  412c42:	75 a9                	jne    412bed <void Vector<double>::reduce<Vector<double>::operator^(Vector<double> const&) const::{lambda(double)#1}, std::vector<double, std::allocator<double> > >(std::vector<double, std::allocator<double> >&, Vector<double>::operator^(Vector<double> const&) const::{lambda(double)#1} const&) const+0x3dd>
-  412c44:	49 8b 7d 00          	mov    0x0(%r13),%rdi
-  412c48:	49 8b 75 08          	mov    0x8(%r13),%rsi
-  412c4c:	e9 d5 00 00 00       	jmpq   412d26 <void Vector<double>::reduce<Vector<double>::operator^(Vector<double> const&) const::{lambda(double)#1}, std::vector<double, std::allocator<double> > >(std::vector<double, std::allocator<double> >&, Vector<double>::operator^(Vector<double> const&) const::{lambda(double)#1} const&) const+0x516>
-  412c51:	48 3b f1             	cmp    %rcx,%rsi
-  412c54:	0f 84 7b fd ff ff    	je     4129d5 <void Vector<double>::reduce<Vector<double>::operator^(Vector<double> const&) const::{lambda(double)#1}, std::vector<double, std::allocator<double> > >(std::vector<double, std::allocator<double> >&, Vector<double>::operator^(Vector<double> const&) const::{lambda(double)#1} const&) const+0x1c5>
-  412c5a:	48 8d 46 08          	lea    0x8(%rsi),%rax
-  412c5e:	48 3b c1             	cmp    %rcx,%rax
-  412c61:	0f 84 6e fd ff ff    	je     4129d5 <void Vector<double>::reduce<Vector<double>::operator^(Vector<double> const&) const::{lambda(double)#1}, std::vector<double, std::allocator<double> > >(std::vector<double, std::allocator<double> >&, Vector<double>::operator^(Vector<double> const&) const::{lambda(double)#1} const&) const+0x1c5>
-  412c67:	48 89 6c 24 08       	mov    %rbp,0x8(%rsp)
-  412c6c:	48 89 c5             	mov    %rax,%rbp
-  412c6f:	f2 0f 10 55 00       	movsd  0x0(%rbp),%xmm2
-  412c74:	f2 0f 10 06          	movsd  (%rsi),%xmm0
-  412c78:	0f 28 ca             	movaps %xmm2,%xmm1
-  412c7b:	0f 54 0d 8e 27 02 00 	andps  0x2278e(%rip),%xmm1        # 435410 <__$U459.0.1356+0x54>
-  412c82:	0f 54 05 87 27 02 00 	andps  0x22787(%rip),%xmm0        # 435410 <__$U459.0.1356+0x54>
-  412c89:	66 0f 2f c8          	comisd %xmm0,%xmm1
-  412c8d:	76 3d                	jbe    412ccc <void Vector<double>::reduce<Vector<double>::operator^(Vector<double> const&) const::{lambda(double)#1}, std::vector<double, std::allocator<double> > >(std::vector<double, std::allocator<double> >&, Vector<double>::operator^(Vector<double> const&) const::{lambda(double)#1} const&) const+0x4bc>
-  412c8f:	48 89 ea             	mov    %rbp,%rdx
-  412c92:	48 2b d6             	sub    %rsi,%rdx
-  412c95:	48 c1 fa 03          	sar    $0x3,%rdx
-  412c99:	48 85 d2             	test   %rdx,%rdx
-  412c9c:	74 28                	je     412cc6 <void Vector<double>::reduce<Vector<double>::operator^(Vector<double> const&) const::{lambda(double)#1}, std::vector<double, std::allocator<double> > >(std::vector<double, std::allocator<double> >&, Vector<double>::operator^(Vector<double> const&) const::{lambda(double)#1} const&) const+0x4b6>
-  412c9e:	48 c1 e2 03          	shl    $0x3,%rdx
-  412ca2:	48 89 d1             	mov    %rdx,%rcx
-  412ca5:	48 f7 d9             	neg    %rcx
-  412ca8:	f2 0f 11 14 24       	movsd  %xmm2,(%rsp)
-  412cad:	48 8d 7c 0d 08       	lea    0x8(%rbp,%rcx,1),%rdi
-  412cb2:	e8 b9 97 01 00       	callq  42c470 <_intel_fast_memmove>
-  412cb7:	f2 0f 10 14 24       	movsd  (%rsp),%xmm2
-  412cbc:	48 8b 74 24 20       	mov    0x20(%rsp),%rsi
-  412cc1:	48 8b 4c 24 18       	mov    0x18(%rsp),%rcx
-  412cc6:	f2 0f 11 16          	movsd  %xmm2,(%rsi)
-  412cca:	eb 40                	jmp    412d0c <void Vector<double>::reduce<Vector<double>::operator^(Vector<double> const&) const::{lambda(double)#1}, std::vector<double, std::allocator<double> > >(std::vector<double, std::allocator<double> >&, Vector<double>::operator^(Vector<double> const&) const::{lambda(double)#1} const&) const+0x4fc>
-  412ccc:	f2 0f 10 45 f8       	movsd  -0x8(%rbp),%xmm0
-  412cd1:	48 8d 55 f0          	lea    -0x10(%rbp),%rdx
-  412cd5:	0f 28 d8             	movaps %xmm0,%xmm3
-  412cd8:	48 89 ef             	mov    %rbp,%rdi
-  412cdb:	0f 54 1d 2e 27 02 00 	andps  0x2272e(%rip),%xmm3        # 435410 <__$U459.0.1356+0x54>
-  412ce2:	66 0f 2f cb          	comisd %xmm3,%xmm1
-  412ce6:	76 20                	jbe    412d08 <void Vector<double>::reduce<Vector<double>::operator^(Vector<double> const&) const::{lambda(double)#1}, std::vector<double, std::allocator<double> > >(std::vector<double, std::allocator<double> >&, Vector<double>::operator^(Vector<double> const&) const::{lambda(double)#1} const&) const+0x4f8>
-  412ce8:	f2 0f 11 07          	movsd  %xmm0,(%rdi)
-  412cec:	48 8d 7a 08          	lea    0x8(%rdx),%rdi
-  412cf0:	f2 0f 10 02          	movsd  (%rdx),%xmm0
-  412cf4:	48 83 c2 f8          	add    $0xfffffffffffffff8,%rdx
-  412cf8:	0f 28 d8             	movaps %xmm0,%xmm3
-  412cfb:	0f 54 1d 0e 27 02 00 	andps  0x2270e(%rip),%xmm3        # 435410 <__$U459.0.1356+0x54>
-  412d02:	66 0f 2f cb          	comisd %xmm3,%xmm1
-  412d06:	77 e0                	ja     412ce8 <void Vector<double>::reduce<Vector<double>::operator^(Vector<double> const&) const::{lambda(double)#1}, std::vector<double, std::allocator<double> > >(std::vector<double, std::allocator<double> >&, Vector<double>::operator^(Vector<double> const&) const::{lambda(double)#1} const&) const+0x4d8>
-  412d08:	f2 0f 11 17          	movsd  %xmm2,(%rdi)
-  412d0c:	48 83 c5 08          	add    $0x8,%rbp
-  412d10:	48 3b e9             	cmp    %rcx,%rbp
-  412d13:	0f 85 56 ff ff ff    	jne    412c6f <void Vector<double>::reduce<Vector<double>::operator^(Vector<double> const&) const::{lambda(double)#1}, std::vector<double, std::allocator<double> > >(std::vector<double, std::allocator<double> >&, Vector<double>::operator^(Vector<double> const&) const::{lambda(double)#1} const&) const+0x45f>
-  412d19:	48 8b 6c 24 08       	mov    0x8(%rsp),%rbp
-  412d1e:	49 8b 7d 00          	mov    0x0(%r13),%rdi
-  412d22:	49 8b 75 08          	mov    0x8(%r13),%rsi
-  412d26:	49 8b 16             	mov    (%r14),%rdx
-  412d29:	48 3b fe             	cmp    %rsi,%rdi
-  412d2c:	0f 84 df 01 00 00    	je     412f11 <void Vector<double>::reduce<Vector<double>::operator^(Vector<double> const&) const::{lambda(double)#1}, std::vector<double, std::allocator<double> > >(std::vector<double, std::allocator<double> >&, Vector<double>::operator^(Vector<double> const&) const::{lambda(double)#1} const&) const+0x701>
-  412d32:	48 89 f0             	mov    %rsi,%rax
-  412d35:	48 2b c7             	sub    %rdi,%rax
-  412d38:	48 83 c0 07          	add    $0x7,%rax
-  412d3c:	48 c1 f8 02          	sar    $0x2,%rax
-  412d40:	48 c1 e8 3d          	shr    $0x3d,%rax
-  412d44:	48 2b c7             	sub    %rdi,%rax
-  412d47:	f2 0f 10 02          	movsd  (%rdx),%xmm0
-  412d4b:	48 8d 4c 30 07       	lea    0x7(%rax,%rsi,1),%rcx
-  412d50:	48 c1 f9 03          	sar    $0x3,%rcx
-  412d54:	48 83 f9 06          	cmp    $0x6,%rcx
-  412d58:	7f 20                	jg     412d7a <void Vector<double>::reduce<Vector<double>::operator^(Vector<double> const&) const::{lambda(double)#1}, std::vector<double, std::allocator<double> > >(std::vector<double, std::allocator<double> >&, Vector<double>::operator^(Vector<double> const&) const::{lambda(double)#1} const&) const+0x56a>
-  412d5a:	48 89 f0             	mov    %rsi,%rax
-  412d5d:	48 2b c7             	sub    %rdi,%rax
-  412d60:	48 83 c0 07          	add    $0x7,%rax
-  412d64:	48 c1 f8 02          	sar    $0x2,%rax
-  412d68:	48 c1 e8 3d          	shr    $0x3d,%rax
-  412d6c:	48 2b c7             	sub    %rdi,%rax
-  412d6f:	48 8d 44 30 07       	lea    0x7(%rax,%rsi,1),%rax
-  412d74:	48 c1 f8 03          	sar    $0x3,%rax
-  412d78:	eb 47                	jmp    412dc1 <void Vector<double>::reduce<Vector<double>::operator^(Vector<double> const&) const::{lambda(double)#1}, std::vector<double, std::allocator<double> > >(std::vector<double, std::allocator<double> >&, Vector<double>::operator^(Vector<double> const&) const::{lambda(double)#1} const&) const+0x5b1>
-  412d7a:	48 89 f0             	mov    %rsi,%rax
-  412d7d:	48 2b c7             	sub    %rdi,%rax
-  412d80:	48 83 c0 07          	add    $0x7,%rax
-  412d84:	48 c1 f8 02          	sar    $0x2,%rax
-  412d88:	48 c1 e8 3d          	shr    $0x3d,%rax
-  412d8c:	48 2b c7             	sub    %rdi,%rax
-  412d8f:	48 8d 44 30 07       	lea    0x7(%rax,%rsi,1),%rax
-  412d94:	48 c1 f8 03          	sar    $0x3,%rax
-  412d98:	48 3b d7             	cmp    %rdi,%rdx
-  412d9b:	76 13                	jbe    412db0 <void Vector<double>::reduce<Vector<double>::operator^(Vector<double> const&) const::{lambda(double)#1}, std::vector<double, std::allocator<double> > >(std::vector<double, std::allocator<double> >&, Vector<double>::operator^(Vector<double> const&) const::{lambda(double)#1} const&) const+0x5a0>
-  412d9d:	48 89 d1             	mov    %rdx,%rcx
-  412da0:	48 8d 34 c5 00 00 00 	lea    0x0(,%rax,8),%rsi
-  412da7:	00 
-  412da8:	48 2b cf             	sub    %rdi,%rcx
-  412dab:	48 3b ce             	cmp    %rsi,%rcx
-  412dae:	7d 6d                	jge    412e1d <void Vector<double>::reduce<Vector<double>::operator^(Vector<double> const&) const::{lambda(double)#1}, std::vector<double, std::allocator<double> > >(std::vector<double, std::allocator<double> >&, Vector<double>::operator^(Vector<double> const&) const::{lambda(double)#1} const&) const+0x60d>
-  412db0:	48 3b fa             	cmp    %rdx,%rdi
-  412db3:	76 0c                	jbe    412dc1 <void Vector<double>::reduce<Vector<double>::operator^(Vector<double> const&) const::{lambda(double)#1}, std::vector<double, std::allocator<double> > >(std::vector<double, std::allocator<double> >&, Vector<double>::operator^(Vector<double> const&) const::{lambda(double)#1} const&) const+0x5b1>
-  412db5:	48 89 f9             	mov    %rdi,%rcx
-  412db8:	48 2b ca             	sub    %rdx,%rcx
-  412dbb:	48 83 f9 08          	cmp    $0x8,%rcx
-  412dbf:	7d 5c                	jge    412e1d <void Vector<double>::reduce<Vector<double>::operator^(Vector<double> const&) const::{lambda(double)#1}, std::vector<double, std::allocator<double> > >(std::vector<double, std::allocator<double> >&, Vector<double>::operator^(Vector<double> const&) const::{lambda(double)#1} const&) const+0x60d>
-  412dc1:	48 89 c6             	mov    %rax,%rsi
-  412dc4:	45 33 c0             	xor    %r8d,%r8d
-  412dc7:	48 d1 ee             	shr    %rsi
-  412dca:	41 b9 01 00 00 00    	mov    $0x1,%r9d
-  412dd0:	33 c9                	xor    %ecx,%ecx
-  412dd2:	48 85 f6             	test   %rsi,%rsi
-  412dd5:	76 2b                	jbe    412e02 <void Vector<double>::reduce<Vector<double>::operator^(Vector<double> const&) const::{lambda(double)#1}, std::vector<double, std::allocator<double> > >(std::vector<double, std::allocator<double> >&, Vector<double>::operator^(Vector<double> const&) const::{lambda(double)#1} const&) const+0x5f2>
-  412dd7:	49 ff c0             	inc    %r8
-  412dda:	f2 0f 58 04 39       	addsd  (%rcx,%rdi,1),%xmm0
-  412ddf:	f2 0f 11 02          	movsd  %xmm0,(%rdx)
-  412de3:	f2 0f 10 4c 39 08    	movsd  0x8(%rcx,%rdi,1),%xmm1
-  412de9:	48 83 c1 10          	add    $0x10,%rcx
-  412ded:	4c 3b c6             	cmp    %rsi,%r8
-  412df0:	f2 0f 58 c1          	addsd  %xmm1,%xmm0
-  412df4:	f2 0f 11 02          	movsd  %xmm0,(%rdx)
-  412df8:	72 dd                	jb     412dd7 <void Vector<double>::reduce<Vector<double>::operator^(Vector<double> const&) const::{lambda(double)#1}, std::vector<double, std::allocator<double> > >(std::vector<double, std::allocator<double> >&, Vector<double>::operator^(Vector<double> const&) const::{lambda(double)#1} const&) const+0x5c7>
-  412dfa:	4e 8d 0c 45 01 00 00 	lea    0x1(,%r8,2),%r9
-  412e01:	00 
-  412e02:	49 ff c9             	dec    %r9
-  412e05:	4c 3b c8             	cmp    %rax,%r9
-  412e08:	0f 83 03 01 00 00    	jae    412f11 <void Vector<double>::reduce<Vector<double>::operator^(Vector<double> const&) const::{lambda(double)#1}, std::vector<double, std::allocator<double> > >(std::vector<double, std::allocator<double> >&, Vector<double>::operator^(Vector<double> const&) const::{lambda(double)#1} const&) const+0x701>
-  412e0e:	f2 42 0f 58 04 cf    	addsd  (%rdi,%r9,8),%xmm0
-  412e14:	f2 0f 11 02          	movsd  %xmm0,(%rdx)
-  412e18:	e9 f4 00 00 00       	jmpq   412f11 <void Vector<double>::reduce<Vector<double>::operator^(Vector<double> const&) const::{lambda(double)#1}, std::vector<double, std::allocator<double> > >(std::vector<double, std::allocator<double> >&, Vector<double>::operator^(Vector<double> const&) const::{lambda(double)#1} const&) const+0x701>
-  412e1d:	48 83 f8 10          	cmp    $0x10,%rax
-  412e21:	0f 8c f3 00 00 00    	jl     412f1a <void Vector<double>::reduce<Vector<double>::operator^(Vector<double> const&) const::{lambda(double)#1}, std::vector<double, std::allocator<double> > >(std::vector<double, std::allocator<double> >&, Vector<double>::operator^(Vector<double> const&) const::{lambda(double)#1} const&) const+0x70a>
-  412e27:	49 89 f8             	mov    %rdi,%r8
-  412e2a:	49 83 e0 0f          	and    $0xf,%r8
-  412e2e:	74 13                	je     412e43 <void Vector<double>::reduce<Vector<double>::operator^(Vector<double> const&) const::{lambda(double)#1}, std::vector<double, std::allocator<double> > >(std::vector<double, std::allocator<double> >&, Vector<double>::operator^(Vector<double> const&) const::{lambda(double)#1} const&) const+0x633>
-  412e30:	49 f7 c0 07 00 00 00 	test   $0x7,%r8
-  412e37:	0f 85 dd 00 00 00    	jne    412f1a <void Vector<double>::reduce<Vector<double>::operator^(Vector<double> const&) const::{lambda(double)#1}, std::vector<double, std::allocator<double> > >(std::vector<double, std::allocator<double> >&, Vector<double>::operator^(Vector<double> const&) const::{lambda(double)#1} const&) const+0x70a>
-  412e3d:	41 b8 01 00 00 00    	mov    $0x1,%r8d
-  412e43:	49 8d 48 10          	lea    0x10(%r8),%rcx
-  412e47:	48 3b c1             	cmp    %rcx,%rax
-  412e4a:	0f 8c ca 00 00 00    	jl     412f1a <void Vector<double>::reduce<Vector<double>::operator^(Vector<double> const&) const::{lambda(double)#1}, std::vector<double, std::allocator<double> > >(std::vector<double, std::allocator<double> >&, Vector<double>::operator^(Vector<double> const&) const::{lambda(double)#1} const&) const+0x70a>
-  412e50:	48 89 c1             	mov    %rax,%rcx
-  412e53:	33 f6                	xor    %esi,%esi
-  412e55:	49 2b c8             	sub    %r8,%rcx
-  412e58:	48 83 e1 0f          	and    $0xf,%rcx
-  412e5c:	48 f7 d9             	neg    %rcx
-  412e5f:	48 03 c8             	add    %rax,%rcx
-  412e62:	4d 85 c0             	test   %r8,%r8
-  412e65:	76 0d                	jbe    412e74 <void Vector<double>::reduce<Vector<double>::operator^(Vector<double> const&) const::{lambda(double)#1}, std::vector<double, std::allocator<double> > >(std::vector<double, std::allocator<double> >&, Vector<double>::operator^(Vector<double> const&) const::{lambda(double)#1} const&) const+0x664>
-  412e67:	f2 0f 58 04 f7       	addsd  (%rdi,%rsi,8),%xmm0
-  412e6c:	48 ff c6             	inc    %rsi
-  412e6f:	49 3b f0             	cmp    %r8,%rsi
-  412e72:	72 f3                	jb     412e67 <void Vector<double>::reduce<Vector<double>::operator^(Vector<double> const&) const::{lambda(double)#1}, std::vector<double, std::allocator<double> > >(std::vector<double, std::allocator<double> >&, Vector<double>::operator^(Vector<double> const&) const::{lambda(double)#1} const&) const+0x657>
-  412e74:	66 0f ef f6          	pxor   %xmm6,%xmm6
-  412e78:	0f 28 fe             	movaps %xmm6,%xmm7
-  412e7b:	0f 28 ee             	movaps %xmm6,%xmm5
-  412e7e:	f2 0f 10 f8          	movsd  %xmm0,%xmm7
-  412e82:	0f 28 e6             	movaps %xmm6,%xmm4
-  412e85:	0f 28 de             	movaps %xmm6,%xmm3
-  412e88:	0f 28 d6             	movaps %xmm6,%xmm2
-  412e8b:	0f 28 ce             	movaps %xmm6,%xmm1
-  412e8e:	0f 28 c6             	movaps %xmm6,%xmm0
-  412e91:	66 42 0f 58 3c c7    	addpd  (%rdi,%r8,8),%xmm7
-  412e97:	66 42 0f 58 74 c7 10 	addpd  0x10(%rdi,%r8,8),%xmm6
-  412e9e:	66 42 0f 58 6c c7 20 	addpd  0x20(%rdi,%r8,8),%xmm5
-  412ea5:	66 42 0f 58 64 c7 30 	addpd  0x30(%rdi,%r8,8),%xmm4
-  412eac:	66 42 0f 58 5c c7 40 	addpd  0x40(%rdi,%r8,8),%xmm3
-  412eb3:	66 42 0f 58 54 c7 50 	addpd  0x50(%rdi,%r8,8),%xmm2
-  412eba:	66 42 0f 58 4c c7 60 	addpd  0x60(%rdi,%r8,8),%xmm1
-  412ec1:	66 42 0f 58 44 c7 70 	addpd  0x70(%rdi,%r8,8),%xmm0
-  412ec8:	49 83 c0 10          	add    $0x10,%r8
-  412ecc:	4c 3b c1             	cmp    %rcx,%r8
-  412ecf:	72 c0                	jb     412e91 <void Vector<double>::reduce<Vector<double>::operator^(Vector<double> const&) const::{lambda(double)#1}, std::vector<double, std::allocator<double> > >(std::vector<double, std::allocator<double> >&, Vector<double>::operator^(Vector<double> const&) const::{lambda(double)#1} const&) const+0x681>
-  412ed1:	66 0f 58 fe          	addpd  %xmm6,%xmm7
-  412ed5:	66 0f 58 ec          	addpd  %xmm4,%xmm5
-  412ed9:	66 0f 58 da          	addpd  %xmm2,%xmm3
-  412edd:	66 0f 58 c8          	addpd  %xmm0,%xmm1
-  412ee1:	66 0f 58 fd          	addpd  %xmm5,%xmm7
-  412ee5:	66 0f 58 d9          	addpd  %xmm1,%xmm3
-  412ee9:	66 0f 58 fb          	addpd  %xmm3,%xmm7
-  412eed:	0f 28 c7             	movaps %xmm7,%xmm0
-  412ef0:	66 0f 15 c7          	unpckhpd %xmm7,%xmm0
-  412ef4:	f2 0f 58 f8          	addsd  %xmm0,%xmm7
-  412ef8:	0f 28 c7             	movaps %xmm7,%xmm0
-  412efb:	48 3b c8             	cmp    %rax,%rcx
-  412efe:	73 0d                	jae    412f0d <void Vector<double>::reduce<Vector<double>::operator^(Vector<double> const&) const::{lambda(double)#1}, std::vector<double, std::allocator<double> > >(std::vector<double, std::allocator<double> >&, Vector<double>::operator^(Vector<double> const&) const::{lambda(double)#1} const&) const+0x6fd>
-  412f00:	f2 0f 58 04 cf       	addsd  (%rdi,%rcx,8),%xmm0
-  412f05:	48 ff c1             	inc    %rcx
-  412f08:	48 3b c8             	cmp    %rax,%rcx
-  412f0b:	72 f3                	jb     412f00 <void Vector<double>::reduce<Vector<double>::operator^(Vector<double> const&) const::{lambda(double)#1}, std::vector<double, std::allocator<double> > >(std::vector<double, std::allocator<double> >&, Vector<double>::operator^(Vector<double> const&) const::{lambda(double)#1} const&) const+0x6f0>
-  412f0d:	f2 0f 11 02          	movsd  %xmm0,(%rdx)
-  412f11:	48 83 c4 28          	add    $0x28,%rsp
-  412f15:	41 5e                	pop    %r14
-  412f17:	41 5d                	pop    %r13
-  412f19:	c3                   	retq   
-  412f1a:	33 c9                	xor    %ecx,%ecx
-  412f1c:	eb dd                	jmp    412efb <void Vector<double>::reduce<Vector<double>::operator^(Vector<double> const&) const::{lambda(double)#1}, std::vector<double, std::allocator<double> > >(std::vector<double, std::allocator<double> >&, Vector<double>::operator^(Vector<double> const&) const::{lambda(double)#1} const&) const+0x6eb>
-  412f1e:	66 90                	xchg   %ax,%ax
-```
-
-[the o1 version]
-```
-```

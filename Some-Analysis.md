@@ -15,8 +15,13 @@ Here are the components of the tests:
 * * DoMatrixMultSanity -- a simple arbitrary matrix multiplied with an identity
 * * DoOrthoPerturbTest -- this test, beginning with two known orthogonal vectors,
    incrementally 'fuzzes' one element of vector 'A'
-   (at a time), by one ULP,  and checks for orthgonality (score is dot product
-   of 
+   (at a time), by one ULP,  and checks for orthgonality (score is dot product of
+   the fuzzed 'A' and pristine 'B').  Also, there are two variants of this test:
+   the initial vectors are randomly initialized with whole powers of 2 (i.e. 1, 2, 4, ...),
+   or they are initialized with this lambda:
+   '[&indexer](){return 0.2 / pow((T)10.0, indexer++);}', where this is called as the
+   value for each vector element is needed (i.e. 0.2/1, 0.2/10, 0.2/100, etc).  This
+   gives a nice sequence of non-representable reals by powers of 2 (binary)
 * * DoSimpleRotate90 -- this test rotates [1 1 1] PI/2 radians and checks the
    L1 and LInf distances from expected
 * * DoSkewSymCPRotationTest -- takes two random 3d vectors and attempts to align them
